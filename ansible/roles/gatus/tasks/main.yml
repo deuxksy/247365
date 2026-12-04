@@ -18,6 +18,7 @@
     owner: ubuntu
     group: ubuntu
     mode: "0644"
+  register: gatus_config
 
 - name: Gatus Docker Compose 파일 생성
   ansible.builtin.template:
@@ -32,7 +33,7 @@
   changed_when: true
 
 - name: Gatus 컨테이너 시작
-  ansible.builtin.command: docker compose up -d
+  ansible.builtin.command: "docker compose up -d{{ ' --force-recreate' if gatus_config.changed else '' }}"
   args:
     chdir: /data/gatus
   changed_when: true

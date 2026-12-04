@@ -74,6 +74,7 @@ curl -sk -o /dev/null -w '%{http_code}' https://brla.bun-bull.ts.net:8090/     #
 curl -sk -o /dev/null -w '%{http_code}' https://brla.bun-bull.ts.net:9119/login  # Hermes dashboard (basic_auth 로그인 폼; 루트 /도 #58166 패치로 /login 폴백)
 curl -sk -o /dev/null -w '%{http_code}' https://brla.bun-bull.ts.net:8443/       # Patchmon
 curl -sk -o /dev/null -w '%{http_code}' https://brla.bun-bull.ts.net:10000/      # Pulse
+curl -s -o /dev/null -w '%{http_code}' http://brla.bun-bull.ts.net:9117/health   # Jackett (tailnet IP HTTP 바인딩, Torznab API / Web UI)
 
 # 개발 도구 검증 (brla, code-server 터미널)
 mise --version && node -v && pnpm -v                                  # mise + Node.js 24 + pnpm
@@ -179,6 +180,10 @@ graph TD
 - sops: `binary` role에서 GitHub release 바이너리 (`/usr/local/bin/sops`) 설치. 최신 유지 시 `--extra-vars sops_force=true`
 - sops binary 형식: `secrets/.env.sops`는 binary store(전체 평문을 단일 `data` ENC 블롭으로 암호화). `.env.local`의 `sops-dec`/`sops-enc`가 `--input-type binary --output-type binary`로 동작하므로 포맷 일치. 암호화 시 `.sops.yaml` path_regex(`^secrets/`) 매칭으로 age 키 자동 적용 (binary store는 self-describing이라 auto-detect도 정상 동작)
 - SOPS .env.sops 값 편집 (추가/수정): 복호화 → 편집 → 재암호화 시 임시 평문 파일을 **반드시 `secrets/` 안**에 두어야 path_regex 매칭 (`/tmp/`면 "no matching creation rules found"). 기존 키는 `export KEY="value"` 형식이라 sed 교체 시 `^KEY=`가 아닌 `KEY=.*` 패턴 사용 (줄 시작이 `export `)
+- sops stdin 재암호화: 임시 평문 파일 없이 `sops -e --input-type binary --output-type json --filename-override secrets/.env.sops /dev/stdin`으로 갱신. 이때 `.sops.yaml`의 `encrypted_regex`는 binary store에서 무시된다는 warning이 정상
+- LinuxServer 계열(`PUID`/`PGID`)은 하드코딩 금지, `id -u/-g ubuntu`로 동적 조회 — UID `1000`은 `opc`라 고정 시 s6 `init-chown`이 `/data/<svc>/config` 소유권을 `opc`로 덮어씀 (jackett role)
+- 단일 파일 bind mount 컨테이너(gatus 등)는 `copy`의 atomic rename으로 inode가 바뀌어도 이미지 변경이 없으면 `docker compose up -d`가 재생성하지 않음 → 설정 태스크를 `register`해 변경 시 `--force-recreate`
+- Jackett 인덱서 시드 커밋 전 `Indexers/*.json`의 `type: hiddendata`(`cookieheader` 등)를 검사 — 세션 쿠키가 남으며, `id` 정확 일치 검사(`cookie`/`password`)는 누락시킴
 - code-server 비밀번호: `CODE_SERVER_PASSWORD` (SOPS `.env.sops` 관리). docker-compose template가 `lookup('env', 'CODE_SERVER_PASSWORD')`로 주입, 기본 `changeme` fallback
 - packages: apt 패키지 모음 (age, unzip, yazi apt 의존성 file/ffmpeg/7zip/jq/poppler/fd-find/ripgrep/zoxide/xclip/imagemagick) + fd symlink (fdfind→fd). 새 apt 도구는 이 role의 name 리스트에 추가
 - binary: 바이너리/아카이브 모음 (sops, Hack Nerd Font). 새 바이너리/폰트 도구는 이 role에 추가

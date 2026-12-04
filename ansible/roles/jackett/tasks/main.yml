@@ -1,0 +1,86 @@
+# ansible/roles/jackett/tasks/main.yml
+# Torznab 통합 인덱서 프록시(9117). proxy 네트워크로 gluetun(8888)·flaresolverr(8191)에 내부 연동.
+
+- name: Jackett 환경변수 확인
+  ansible.builtin.assert:
+    that:
+      - lookup('env', 'JACKETT_API_KEY') | length > 0
+    fail_msg: "Ansible 실행 전 JACKETT_API_KEY 환경변수를 load 하세요. (secrets/.env.sops)"
+  no_log: true
+
+- name: Docker proxy 네트워크 존재 확인
+  ansible.builtin.command: docker network inspect proxy
+  register: jackett_proxy_net
+  changed_when: false
+  failed_when: false
+
+- name: Docker proxy 네트워크 사전 조건 검증
+  ansible.builtin.assert:
+    that:
+      - jackett_proxy_net.rc == 0
+    fail_msg: "Docker 'proxy' 네트워크가 없습니다. docker/gluetun role을 먼저 실행하세요."
+
+- name: Jackett 디렉토리 생성
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"
+  loop:
+    - /data/jackett
+    - /data/jackett/config
+    - /data/jackett/config/Jackett
+    - /data/jackett/config/Jackett/Indexers
+
+- name: ubuntu UID/GID 조회
+  ansible.builtin.command: id -u ubuntu
+  register: jackett_uid
+  changed_when: false
+
+- name: ubuntu GID 조회
+  ansible.builtin.command: id -g ubuntu
+  register: jackett_gid
+  changed_when: false
+
+- name: Tailscale IP 조회
+  ansible.builtin.command: tailscale ip -4
+  register: jackett_ts_ip
+  changed_when: false
+
+- name: Jackett ServerConfig.json 초기 시드
+  ansible.builtin.template:
+    src: ServerConfig.json.j2
+    dest: /data/jackett/config/Jackett/ServerConfig.json
+    owner: ubuntu
+    group: ubuntu
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Jackett 공개 인덱서 초기 시드
+  ansible.builtin.copy:
+    src: indexers/
+    dest: /data/jackett/config/Jackett/Indexers/
+    owner: ubuntu
+    group: ubuntu
+    mode: "0644"
+    force: false
+
+- name: Jackett Docker Compose 파일 생성
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /data/jackett/docker-compose.yml
+    owner: ubuntu
+    group: ubuntu
+    mode: "0600"
+
+- name: Jackett 이미지 pull
+  ansible.builtin.command: docker pull lscr.io/linuxserver/jackett:latest
+  changed_when: true
+
+- name: Jackett 컨테이너 시작
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: /data/jackett
+  changed_when: true

@@ -98,6 +98,13 @@
           url: http://gluetun:8000
           key: {{HOMEPAGE_VAR_GLUETUN_KEY}}
 
+    - Jackett:
+        label: "Torznab Indexer Proxy"
+        icon: jackett.png
+        href: http://brla.bun-bull.ts.net:9117
+        server: my-docker
+        container: jackett
+
 - Development:
     - Hermes:
         label: "AI Gateway"

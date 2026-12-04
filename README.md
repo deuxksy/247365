@@ -14,7 +14,7 @@ OCI Free-Tier(AMD Micro + ARM A1) 기반의 상시 운영(24/7/365) 개인 클�
 - [프로젝트 구조](#구조) - Repository 디렉토리 및 파일 역할 정의
 - [Monitoring Dashboard](#monitoring-dashboard) - BRL-A 대시보드 및 Monitoring 스택 사양
 - [AI Agent (Hermes)](#ai-agent-hermes) - LLM 에이전트 런타임 및 대시보드 사양
-- [Network Proxy & Bypass](#network-proxy--anti-bot-bypass-gluetun--flaresolverr) - Gluetun VPN 및 FlareSolverr 차단 우회 스택
+- [Network Proxy & Bypass](#network-proxy--anti-bot-bypass-gluetun--flaresolverr) - Gluetun·FlareSolverr 및 Jackett(Torznab) 우회 스택
 - [문서 허브 (docs/README.md)](./docs/README.md) - 저장소 하위 문서 디렉토리 안내
 
 ### 💡 Explanation (설명)
@@ -40,6 +40,7 @@ bash setup.sh
 cd ansible
 ansible-playbook playbook-lt.yml      # lt: Tailscale exit node
 ansible-playbook playbook-brla.yml    # brla: Docker + code-server + monitoring + Hermes
+ansible-playbook playbook-brla.yml --tags jackett   # brla: Jackett 단독 (gluetun role 선행 필요)
 ```
 
 ## 구조
@@ -50,6 +51,7 @@ ansible-playbook playbook-brla.yml    # brla: Docker + code-server + monitoring 
 setup.sh           # 전체 배포 (.env.local 호출 → tfvars 생성 → tofu)
 opentofu/          # OpenTofu (VCN, Compute, Storage)
 ansible/           # Ansible (Tailscale, Docker, code-server, monitoring, Hermes)
+ansible/roles/jackett/   # Jackett(Torznab) role - 선언적 시드, tailnet 전용 9117
 .devcontainer/     # Codespaces 설정
 ```
 
@@ -125,6 +127,7 @@ Tailscale Serve가 `9119` HTTPS로 종단하여 `127.0.0.1:9120`으로 프록시
 | :--- | :--- | :--- | :--- |
 | Gluetun | `gluetun` | `8888` (HTTP Proxy), `8000` (Control) | Surfshark WireGuard 기반 VPN 터널. IP 변경 및 해외(Singapore) egress 제공 |
 | FlareSolverr | `flaresolverr` | `8191` (HTTP API) | Headless Chromium 런타임. Cloudflare JS Challenge/봇 감지 해결 |
+| Jackett | `jackett` | `9117` (Torznab API, Web UI) | 공개 인덱서 통합 질의. gluetun 프록시·FlareSolverr를 내부망으로 사용 |
 
 ### Gluetun vs FlareSolverr 차이점 및 협동 구조
 
@@ -138,7 +141,7 @@ Tailscale Serve가 `9119` HTTPS로 종단하여 `127.0.0.1:9120`으로 프록시
   - **한계**: 자체 VPN 기능이 없어 한국 IP에서 직접 실행 시 ISP 차단에 걸림. 또한 `.torrent` 등 바이너리 파일 직접 다운로드 불가.
 
 ```mermaid
-flowchart TD
+graph TD
     subgraph BRLA["brla (Oracle Cloud)"]
         FS["FlareSolverr\n(:8191, Chromium)"]
         GT["Gluetun\n(:8888, Surfshark Singapore)"]

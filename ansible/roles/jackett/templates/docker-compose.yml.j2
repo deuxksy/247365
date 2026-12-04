@@ -1,0 +1,21 @@
+services:
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    restart: unless-stopped
+    ports:
+      # tailnet 인터페이스에만 바인딩 (인터넷 노출 금지)
+      - "{{ jackett_ts_ip.stdout }}:9117:9117"
+    environment:
+      PUID: "{{ jackett_uid.stdout }}"
+      PGID: "{{ jackett_gid.stdout }}"
+      TZ: Asia/Seoul
+      AUTO_UPDATE: "true"
+    volumes:
+      - /data/jackett/config:/config
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

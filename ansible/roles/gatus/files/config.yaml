@@ -24,6 +24,13 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
 
+  - name: Jackett
+    group: BRL-A Infrastructure
+    url: "http://jackett:9117/health"
+    interval: 1m
+    conditions:
+      - "[STATUS] == 200"
+
   - name: Transmission
     group: Heritage Services
     url: "https://heritage.bun-bull.ts.net/transmission/web/"
